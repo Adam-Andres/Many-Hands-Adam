@@ -55,7 +55,15 @@ jobs:
           echo "$HOME/flutter-sdk/bin" >> "$GITHUB_PATH"
       - run: flutter --version
       - run: flutter pub get
-      - run: flutter build ios --release --no-codesign
+      - name: flutter build ios
+        run: |
+          set -o pipefail
+          if ! flutter build ios --release --no-codesign 2>&1 | tee ios-build.log; then
+            # Put the errors in a public annotation so they're readable without signing in.
+            msg=$(grep -iE "error|failed|exception|could not|unable" ios-build.log | tail -n 40 | sed -e 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+            echo "::error title=iOS build failed::${msg}"
+            exit 1
+          fi
       # Unsigned .ipa: install with Sideloadly or AltStore, which sign it with your own Apple ID.
       - run: |
           mkdir -p build/ipa/Payload
@@ -68,6 +76,8 @@ jobs:
 
   release:
     needs: [android, ios]
+    # Publish whatever built, even if one platform failed.
+    if: ${{ always() && (needs.android.result == 'success' || needs.ios.result == 'success') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -84,8 +94,7 @@ jobs:
           **iPhone:** download `ManyHands-ios-unsigned.ipa` on a computer and install it with Sideloadly or AltStore using your Apple ID.
           Demo login: alice@example.com / community123
           NOTES
-          gh release create "$TAG" \
-            out/android/ManyHands-android.apk \
-            out/ios/ManyHands-ios-unsigned.ipa \
+          files=$(ls out/android/*.apk out/ios/*.ipa 2>/dev/null)
+          gh release create "$TAG" $files \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Many Hands mobile ($TAG)" --notes-file notes.md
