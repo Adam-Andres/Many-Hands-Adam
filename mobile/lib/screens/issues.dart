@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data.dart';
 import '../models.dart';
+import '../comments.dart';
 import '../ui.dart';
 import 'forms.dart';
 import 'members.dart';
@@ -145,7 +146,7 @@ class IssueDetailPage extends StatelessWidget {
                 icon: const Icon(Icons.edit),
                 onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => IssueFormPage(issue: issue))),
               ),
-              if (isOwner)
+              if (isOwner || d.isAdmin)
                 IconButton(
                   tooltip: 'Delete issue',
                   icon: const Icon(Icons.delete_outline),
@@ -188,6 +189,14 @@ class IssueDetailPage extends StatelessWidget {
             SectionTitle('Tasks', trailing: Text('${tasks.where((t) => t.finished).length}/${tasks.length} done')),
             if (tasks.isEmpty) const EmptyNote('No tasks yet. Add the first one.'),
             for (final t in tasks) TaskTile(task: t, showIssue: false, onTap: () => openTask(context, t.id)),
+            const SectionTitle('Discussion'),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Column(children: [
+                CommentList(thread: CommentThread.issue(issueId)),
+                Composer(hint: 'Add to the discussion', onSend: (t) => CommentThread.issue(issueId).add(t)),
+              ]),
+            ),
           ]),
         );
       },

@@ -20,6 +20,7 @@ class AppData extends ChangeNotifier {
   List<Member> members = [];
   List<Issue> issues = [];
   List<Task> tasks = [];
+  bool isAdmin = false; // admins/{uid} exists; set up in the Firebase console only
   bool loaded = false;
   final _subs = <StreamSubscription>[];
   final _got = <String>{};
@@ -51,6 +52,10 @@ class AppData extends ChangeNotifier {
       tasks = s.docs.map((d) => Task(d.id, d.data())).toList()..sort(bySoonestDue);
       ready('tasks');
     }, onError: (_) {}));
+    _subs.add(db.collection('admins').doc(myUid).snapshots().listen((s) {
+      isAdmin = s.exists;
+      notifyListeners();
+    }, onError: (_) {}));
   }
 
   Future<void> stop() async {
@@ -60,6 +65,7 @@ class AppData extends ChangeNotifier {
     _subs.clear();
     _got.clear();
     loaded = false;
+    isAdmin = false;
     members = [];
     issues = [];
     tasks = [];
@@ -140,21 +146,30 @@ Future<void> takeTask(String id) => db.runTransaction((tx) async {
 
 Future<void> deleteTask(String id) => db.collection('tasks').doc(id).delete();
 
-Stream<List<Comment>> commentsFor(String taskId) => db
-    .collection('comments')
-    .where('taskId', isEqualTo: taskId)
-    .snapshots()
-    .map((s) => s.docs.map((d) => Comment(d.id, d.data())).toList()
-      ..sort((a, b) => (a.createdAt ?? DateTime(9999)).compareTo(b.createdAt ?? DateTime(9999))));
+/// Where a comment thread lives: task comments ("comments", keyed by taskId) or
+/// issue discussion ("issueComments", keyed by issueId). Same shape and rules otherwise.
+class CommentThread {
+  final String collection, keyField, parentId;
+  const CommentThread.task(this.parentId) : collection = 'comments', keyField = 'taskId';
+  const CommentThread.issue(this.parentId) : collection = 'issueComments', keyField = 'issueId';
 
-Future<void> addComment(String taskId, String text) => db.collection('comments').add({
-      'taskId': taskId,
-      'authorId': myUid,
-      'text': text,
-      'createdAt': FieldValue.serverTimestamp(),
-    });
+  Stream<List<Comment>> watch() => db
+      .collection(collection)
+      .where(keyField, isEqualTo: parentId)
+      .snapshots()
+      .map((s) => s.docs.map((d) => Comment(d.id, d.data())).toList()
+        ..sort((a, b) => (a.createdAt ?? DateTime(9999)).compareTo(b.createdAt ?? DateTime(9999))));
 
-Future<void> deleteComment(String id) => db.collection('comments').doc(id).delete();
+  Future<void> add(String text) => db.collection(collection).add({
+        keyField: parentId,
+        'authorId': myUid,
+        'text': text,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+
+  Future<void> edit(String id, String text) => db.collection(collection).doc(id).update({'text': text});
+  Future<void> delete(String id) => db.collection(collection).doc(id).delete();
+}
 
 /// Deletes the signed-in person's account: puts their unfinished tasks back to Unclaimed,
 /// deletes their profile, then their login. Needs the password (Firebase wants a recent login).

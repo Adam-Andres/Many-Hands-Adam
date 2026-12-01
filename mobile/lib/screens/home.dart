@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data.dart';
 import '../firebase_options.dart';
 import '../ui.dart';
+import 'members.dart';
 import 'task.dart';
 
 /// Home: your unfinished tasks, then open tasks that still need someone (soonest due first).
@@ -33,7 +34,13 @@ class HomePage extends StatelessWidget {
         );
 
     return Scaffold(
-      appBar: AppBar(title: const Text(communityName)),
+      appBar: AppBar(title: const Text(communityName), actions: [
+        IconButton(
+          tooltip: 'Members',
+          icon: const Icon(Icons.people),
+          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MembersPage())),
+        ),
+      ]),
       body: ListView(padding: const EdgeInsets.only(bottom: 24), children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),

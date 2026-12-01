@@ -3,8 +3,11 @@
 A Flutter mobile app (Android + iOS) of Jacob's Many Hands volunteer coordination site,
 connected to our own Firebase back end, **community-dd944**.
 
-It uses the same data format as the web app, so it works with the same `firestore.rules`:
-members, issues, tasks (take / give back / status / due dates) and task comments.
+It uses the same data format as the web app, so it works with the same `firestore.rules`
+(the file at the repo root): members, issues, tasks (take / give back / status / due dates),
+task comments, issue discussion, direct messages, public chat rooms, and issue-owner controls
+(reassign or delete any task on your issue). Admins (added in the Firebase console under
+`admins/{uid}`) can also delete issues, tasks, rooms and chat messages.
 
 **Added in the mobile app**
 - **Voice-to-text**: a mic button on search, comments, and issue/task titles and descriptions.

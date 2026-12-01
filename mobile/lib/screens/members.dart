@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../data.dart';
 import '../models.dart';
 import '../ui.dart';
+import 'chat.dart';
 import 'issues.dart';
 import 'task.dart';
 
@@ -20,7 +21,10 @@ class _MembersPageState extends State<MembersPage> {
   final _filter = TextEditingController();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      ListenableBuilder(listenable: AppData.instance, builder: (context, _) => _build(context));
+
+  Widget _build(BuildContext context) {
     final d = AppData.instance;
     final q = _filter.text.trim().toLowerCase();
     final list = d.members.where((m) => q.isEmpty || '${m.name} ${m.email} ${m.phone}'.toLowerCase().contains(q)).toList();
@@ -105,6 +109,14 @@ class MemberProfilePage extends StatelessWidget {
             Center(child: Avatar(id: m.id, name: m.name, size: 88)),
             const SizedBox(height: 8),
             Center(child: Text(m.name, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800))),
+            if (m.id != myUid)
+              Center(
+                child: FilledButton.icon(
+                  onPressed: () => startConversation(context, m.id),
+                  icon: const Icon(Icons.chat_bubble_outline),
+                  label: const Text('Message'),
+                ),
+              ),
             ContactRows(member: m),
             SectionTitle("$first's tasks", trailing: Text('${tasks.length}')),
             if (tasks.isEmpty) EmptyNote('$first has no tasks right now.'),

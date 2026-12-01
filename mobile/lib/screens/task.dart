@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../data.dart';
 import '../models.dart';
 import '../ui.dart';
-import '../voice.dart';
+import '../comments.dart';
 import 'forms.dart';
 import 'issues.dart';
 import 'members.dart';
@@ -25,6 +25,9 @@ class TaskDetailPage extends StatelessWidget {
         if (task == null) return Scaffold(appBar: AppBar(), body: const EmptyNote('This task was deleted.'));
         final issue = d.issue(task.issueId);
         final mine = task.assigneeId == myUid;
+        // The issue's owner can reassign or delete any task on it; admins can delete any task.
+        final issueOwner = issue?.ownerId == myUid;
+        final canDelete = mine || issueOwner || d.isAdmin;
 
         return Scaffold(
           appBar: AppBar(
@@ -36,12 +39,12 @@ class TaskDetailPage extends StatelessWidget {
                   icon: const Icon(Icons.edit),
                   onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => TaskFormPage(issueId: task.issueId, task: task))),
                 ),
-              if (mine)
+              if (canDelete)
                 IconButton(
                   tooltip: 'Delete task',
                   icon: const Icon(Icons.delete_outline),
                   onPressed: () async {
-                    if (!await confirm(context, 'Delete this task?', 'This can\'t be undone.')) return;
+                    if (!await confirm(context, 'Delete this task for everyone?', 'This can\'t be undone.')) return;
                     if (!context.mounted) return;
                     if (await runAction(context, () => deleteTask(task.id)) && context.mounted) Navigator.pop(context);
                   },
@@ -65,6 +68,7 @@ class TaskDetailPage extends StatelessWidget {
                 SelectableText(task.description.isEmpty ? 'No description.' : task.description),
                 const SizedBox(height: 16),
                 _AssigneeCard(task: task),
+                if (issueOwner && !mine) _OwnerReassign(task: task),
                 const SizedBox(height: 8),
                 if (mine) ...[
                   Text('Status', style: Theme.of(context).textTheme.titleSmall),
@@ -80,10 +84,10 @@ class TaskDetailPage extends StatelessWidget {
                     style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 const Divider(height: 32),
                 Text('Comments', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
-                _CommentList(taskId: task.id),
+                CommentList(thread: CommentThread.task(task.id)),
               ]),
             ),
-            _CommentBox(taskId: task.id),
+            Composer(hint: 'Add a comment', onSend: (t) => CommentThread.task(task.id).add(t)),
           ]),
         );
       },
@@ -136,90 +140,30 @@ class _AssigneeCard extends StatelessWidget {
   }
 }
 
-class _CommentList extends StatelessWidget {
-  final String taskId;
-  const _CommentList({required this.taskId});
+/// Issue owner: hand the task to someone else or free it. Only the assignee and status change.
+class _OwnerReassign extends StatelessWidget {
+  final Task task;
+  const _OwnerReassign({required this.task});
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<List<Comment>>(
-      stream: commentsFor(taskId),
-      builder: (context, snap) {
-        if (snap.hasError) return ErrorNote(friendlyError(snap.error!));
-        if (!snap.hasData) return const Padding(padding: EdgeInsets.all(16), child: LinearProgressIndicator());
-        final list = snap.data!;
-        if (list.isEmpty) return const EmptyNote('No comments yet. Ask a question or post an update.');
-        final d = AppData.instance;
-        return Column(children: [
-          for (final c in list)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Avatar(id: c.authorId, name: d.nameOf(c.authorId), size: 34),
-              title: Text(c.authorId == myUid ? 'You' : d.nameOf(c.authorId), style: const TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                SelectableText(c.text),
-                Text(formatWhen(c.createdAt), style: const TextStyle(fontSize: 11)),
-              ]),
-              trailing: c.authorId == myUid
-                  ? IconButton(
-                      tooltip: 'Delete comment',
-                      icon: const Icon(Icons.close, size: 18),
-                      onPressed: () async {
-                        if (await confirm(context, 'Delete your comment?', c.text) && context.mounted) {
-                          await runAction(context, () => deleteComment(c.id));
-                        }
-                      },
-                    )
-                  : null,
-            ),
-        ]);
-      },
+    final d = AppData.instance;
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: DropdownButtonFormField<String?>(
+        key: ValueKey(task.assigneeId),
+        initialValue: task.assigneeId,
+        isExpanded: true,
+        decoration: const InputDecoration(labelText: 'Assigned to (you own this issue)'),
+        items: [
+          const DropdownMenuItem(value: null, child: Text('Unassigned')),
+          for (final m in d.members) DropdownMenuItem(value: m.id, child: Text(m.id == myUid ? '${m.name} (you)' : m.name)),
+        ],
+        onChanged: (v) => runAction(
+          context,
+          () => updateTask(task.id, v == null ? {'assigneeId': null, 'status': 'todo'} : {'assigneeId': v}),
+        ),
+      ),
     );
   }
-}
-
-class _CommentBox extends StatefulWidget {
-  final String taskId;
-  const _CommentBox({required this.taskId});
-  @override
-  State<_CommentBox> createState() => _CommentBoxState();
-}
-
-class _CommentBoxState extends State<_CommentBox> {
-  final _text = TextEditingController();
-  bool _busy = false;
-
-  Future<void> _send() async {
-    final text = _text.text.trim();
-    if (text.isEmpty) return;
-    setState(() => _busy = true);
-    if (await runAction(context, () => addComment(widget.taskId, text))) _text.clear();
-    if (mounted) setState(() => _busy = false);
-  }
-
-  @override
-  Widget build(BuildContext context) => SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 4, 8, 8),
-          child: Row(children: [
-            Expanded(
-              child: TextField(
-                controller: _text,
-                minLines: 1,
-                maxLines: 4,
-                maxLength: 2000,
-                buildCounter: (_, {required currentLength, required isFocused, maxLength}) => null,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: InputDecoration(
-                  hintText: 'Add a comment',
-                  isDense: true,
-                  suffixIcon: VoiceButton(controller: _text),
-                ),
-              ),
-            ),
-            IconButton.filled(tooltip: 'Send', onPressed: _busy ? null : _send, icon: const Icon(Icons.send)),
-          ]),
-        ),
-      );
 }
