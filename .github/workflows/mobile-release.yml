@@ -23,10 +23,13 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
+      # Install Flutter straight from Flutter's repo (only GitHub-made actions are allowed here).
+      - name: Install Flutter 3.47.5
+        working-directory: .
+        run: |
+          git clone --depth 1 --branch 3.47.5 https://github.com/flutter/flutter.git "$HOME/flutter-sdk"
+          echo "$HOME/flutter-sdk/bin" >> "$GITHUB_PATH"
+      - run: flutter --version
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
@@ -44,10 +47,13 @@ jobs:
         working-directory: mobile
     steps:
       - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
+      # Install Flutter straight from Flutter's repo (only GitHub-made actions are allowed here).
+      - name: Install Flutter 3.47.5
+        working-directory: .
+        run: |
+          git clone --depth 1 --branch 3.47.5 https://github.com/flutter/flutter.git "$HOME/flutter-sdk"
+          echo "$HOME/flutter-sdk/bin" >> "$GITHUB_PATH"
+      - run: flutter --version
       - run: flutter pub get
       - run: flutter build ios --release --no-codesign
       # Unsigned .ipa: install with Sideloadly or AltStore, which sign it with your own Apple ID.
@@ -67,14 +73,19 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: out
-      - uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('mobile-build-{0}', github.run_number) }}
-          name: Many Hands mobile ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('build {0}', github.run_number) }}
-          body: |
-            **Android:** download `ManyHands-android.apk` on your phone and open it (allow "install unknown apps" when asked).
-            **iPhone:** download `ManyHands-ios-unsigned.ipa` on a computer and install it with Sideloadly or AltStore using your Apple ID.
-            Demo login: alice@example.com / community123
-          files: |
-            out/android/ManyHands-android.apk
-            out/ios/ManyHands-ios-unsigned.ipa
+      # Create the release with GitHub's own command-line tool.
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || format('mobile-build-{0}', github.run_number) }}
+        run: |
+          cat > notes.md <<'NOTES'
+          **Android:** download `ManyHands-android.apk` on your phone and open it (allow "install unknown apps" when asked).
+          **iPhone:** download `ManyHands-ios-unsigned.ipa` on a computer and install it with Sideloadly or AltStore using your Apple ID.
+          Demo login: alice@example.com / community123
+          NOTES
+          gh release create "$TAG" \
+            out/android/ManyHands-android.apk \
+            out/ios/ManyHands-ios-unsigned.ipa \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Many Hands mobile ($TAG)" --notes-file notes.md
