@@ -194,26 +194,45 @@ class AppException implements Exception {
   String toString() => message;
 }
 
+/// A plain-English message for any error, never Firebase's own technical text.
 String friendlyError(Object e) {
   if (e is AppException) return e.message;
   if (e is FirebaseAuthException) {
-    return switch (e.code) {
-      'email-already-in-use' => 'That email already has an account.',
-      'invalid-email' => "That doesn't look like an email address.",
+    // Codes differ by platform and Firebase version ("auth/invalid-credential",
+    // "INVALID_LOGIN_CREDENTIALS", ...), so normalise before matching.
+    final code = e.code.toLowerCase().replaceFirst('auth/', '').replaceAll('_', '-');
+    final msg = (e.message ?? '').toUpperCase();
+    if (msg.contains('INVALID_LOGIN_CREDENTIALS') || msg.contains('INVALID_PASSWORD') || msg.contains('EMAIL_NOT_FOUND')) {
+      return wrongLogin;
+    }
+    return switch (code) {
+      'wrong-password' || 'invalid-credential' || 'invalid-login-credentials' || 'user-not-found' || 'invalid-password' =>
+        wrongLogin,
+      'invalid-email' || 'missing-email' => "That doesn't look like an email address. Check it and try again.",
+      'missing-password' => 'Enter your password.',
+      'channel-error' => 'Enter your email and password.',
+      'user-disabled' => 'This account has been turned off. Contact the organizers if you think this is a mistake.',
+      'email-already-in-use' => 'That email already has an account. Try logging in instead.',
       'weak-password' => 'That password is too weak. Use at least 8 characters.',
-      'wrong-password' || 'invalid-credential' || 'user-not-found' => "That email and password don't match.",
-      'too-many-requests' => 'Too many tries. Wait a few minutes, then try again.',
-      'network-request-failed' => "Can't reach the server. Check your connection.",
-      'requires-recent-login' => 'Please log out and back in, then try again.',
-      _ => e.message ?? 'Something went wrong. Please try again.',
+      'too-many-requests' => 'Too many tries. Wait a few minutes, then try again, or reset your password.',
+      'network-request-failed' => "Can't reach the server. Check your internet connection and try again.",
+      'requires-recent-login' => 'For your security, please log out and back in, then try again.',
+      'operation-not-allowed' => 'Logging in with email and password is turned off for this app. Contact the organizers.',
+      _ => "We couldn't log you in right now. Please try again.",
     };
   }
   if (e is FirebaseException) {
     return switch (e.code) {
       'permission-denied' => "You don't have permission to do that.",
-      'unavailable' => "Can't reach the server. Check your connection.",
-      _ => e.message ?? 'Something went wrong. Please try again.',
+      'unavailable' || 'deadline-exceeded' => "Can't reach the server. Check your internet connection and try again.",
+      'not-found' => 'That item no longer exists. It may have been deleted.',
+      'already-exists' => 'That already exists.',
+      'resource-exhausted' => 'The app is busy right now. Wait a minute, then try again.',
+      'unauthenticated' => 'Your session ended. Please log in again.',
+      _ => 'Something went wrong. Please try again.',
     };
   }
   return 'Something went wrong. Please try again.';
 }
+
+const wrongLogin = "That email and password don't match. Check them and try again, or tap \"Forgot password?\".";

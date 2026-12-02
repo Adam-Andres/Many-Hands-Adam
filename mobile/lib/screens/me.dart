@@ -89,7 +89,8 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
       await deleteMyAccount(_password.text);
       if (mounted) Navigator.pop(context);
     } catch (e) {
-      if (mounted) setState(() => _error = friendlyError(e));
+      final msg = friendlyError(e);
+      if (mounted) setState(() => _error = msg == wrongLogin ? "That password isn't right. Try again." : msg);
     } finally {
       if (mounted) setState(() => _busy = false);
     }

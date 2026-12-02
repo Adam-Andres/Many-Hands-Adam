@@ -113,6 +113,12 @@ class _AuthPageState extends State<AuthPage> {
       _notice = null;
     });
     final email = _email.text.trim();
+    // Catch the obvious mistakes here, before asking Firebase.
+    if (email.isEmpty) return setState(() => _error = 'Enter your email.');
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
+      return setState(() => _error = "That doesn't look like an email address. Check it and try again.");
+    }
+    if (_password.text.isEmpty) return setState(() => _error = 'Enter your password.');
     if (_signUp) {
       final phone = formatPhone(_phone.text);
       if (_name.text.trim().isEmpty) return setState(() => _error = 'Enter your name.');
