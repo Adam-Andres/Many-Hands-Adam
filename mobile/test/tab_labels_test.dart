@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:many_hands/main.dart';
+import 'package:many_hands/screens/shell.dart';
 
 // The six bottom tabs, with the app's real theme, on a small 320px-wide phone.
 void main() {
@@ -20,29 +21,40 @@ void main() {
     await loader.load();
   });
 
-  testWidgets('every tab label fits on one line on a small phone', (tester) async {
-    tester.view.physicalSize = const Size(320, 640);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    const labels = ['Home', 'Issues', 'Calendar', 'Chat', 'Search', 'Members'];
-    await tester.pumpWidget(MaterialApp(
-      theme: appTheme(Brightness.light).copyWith(
-        textTheme: appTheme(Brightness.light).textTheme.apply(fontFamily: 'Roboto'),
-        navigationBarTheme: appTheme(Brightness.light).navigationBarTheme,
-      ),
-      home: Scaffold(
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: 5, // selected labels are bold, so test the widest case
-          destinations: [for (final l in labels) NavigationDestination(icon: const Icon(Icons.circle), label: l)],
-        ),
-      ),
-    ));
-    final slot = 320 / labels.length;
-    for (final l in labels) {
-      final text = tester.renderObject<RenderParagraph>(find.text(l));
-      expect(text.didExceedMaxLines, isFalse, reason: '$l was cut off');
-      expect(tester.getSize(find.text(l)).width, lessThanOrEqualTo(slot), reason: '$l is wider than its tab');
-      expect(tester.getSize(find.text(l)).height, lessThan(20), reason: '$l wrapped onto two lines');
+  const tabs = [
+    (Icons.home_outlined, Icons.home, 'Home'),
+    (Icons.assignment_outlined, Icons.assignment, 'Issues'),
+    (Icons.calendar_today_outlined, Icons.calendar_today, 'Calendar'),
+    (Icons.chat_bubble_outline, Icons.chat_bubble, 'Chat'),
+    (Icons.auto_awesome_outlined, Icons.auto_awesome, 'Search'),
+    (Icons.people_outline, Icons.people, 'Members'),
+  ];
+
+  // Phone widths: small Android, iPhone SE/mini, standard iPhone; text sizes: normal and
+  // the larger iPhone/Android text settings.
+  for (final width in [320.0, 375.0, 393.0]) {
+    for (final scale in [1.0, 1.35, 2.0]) {
+      testWidgets('tab labels stay on one line at ${width.toInt()}px, text size x$scale', (tester) async {
+        tester.view.physicalSize = Size(width, 700);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final base = appTheme(Brightness.light);
+        await tester.pumpWidget(MaterialApp(
+          theme: base.copyWith(textTheme: base.textTheme.apply(fontFamily: 'Roboto')),
+          builder: (context, child) =>
+              MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)), child: child!),
+          home: Scaffold(bottomNavigationBar: AppBottomBar(tabs: tabs, selected: 5, onSelect: (_) {})),
+        ));
+        final heights = <double>{};
+        for (final t in tabs) {
+          final l = t.$3;
+          final text = tester.renderObject<RenderParagraph>(find.text(l));
+          expect(text.didExceedMaxLines, isFalse, reason: '$l was cut off');
+          expect(tester.getSize(find.text(l)).width, lessThanOrEqualTo(width / tabs.length), reason: '$l is wider than its tab');
+          heights.add(tester.getSize(find.text(l)).height);
+        }
+        expect(heights.length, 1, reason: 'labels have different heights (one wrapped): $heights');
+      });
     }
-  });
+  }
 }

@@ -59,15 +59,47 @@ class _HomeShellState extends State<HomeShell> {
         }
         return Scaffold(
           body: body,
-          bottomNavigationBar: NavigationBar(
-            selectedIndex: _tab,
-            onDestinationSelected: (i) => setState(() => _tab = i),
-            destinations: [
-              for (final t in tabs) NavigationDestination(icon: Icon(t.$1), selectedIcon: Icon(t.$2), label: t.$3),
-            ],
-          ),
+          bottomNavigationBar: AppBottomBar(tabs: tabs, selected: _tab, onSelect: (i) => setState(() => _tab = i)),
         );
       },
+    );
+  }
+}
+
+/// The bottom tab bar. Labels always stay on one line:
+/// - the phone's text-size setting (e.g. iPhone Larger Text) doesn't enlarge them, since a
+///   six-tab bar has no room to grow; and
+/// - on very narrow screens the label size shrinks a little to fit.
+class AppBottomBar extends StatelessWidget {
+  final List<(IconData, IconData, String)> tabs;
+  final int selected;
+  final ValueChanged<int> onSelect;
+  const AppBottomBar({super.key, required this.tabs, required this.selected, required this.onSelect});
+
+  @override
+  Widget build(BuildContext context) {
+    final slot = MediaQuery.sizeOf(context).width / tabs.length;
+    final size = (slot / 5).clamp(9.0, 11.0);
+    final theme = Theme.of(context);
+    return MediaQuery.withNoTextScaling(
+      child: Theme(
+        data: theme.copyWith(
+          navigationBarTheme: theme.navigationBarTheme.copyWith(
+            labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
+                  fontSize: size,
+                  letterSpacing: 0,
+                  fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
+                )),
+          ),
+        ),
+        child: NavigationBar(
+          selectedIndex: selected,
+          onDestinationSelected: onSelect,
+          destinations: [
+            for (final t in tabs) NavigationDestination(icon: Icon(t.$1), selectedIcon: Icon(t.$2), label: t.$3),
+          ],
+        ),
+      ),
     );
   }
 }
