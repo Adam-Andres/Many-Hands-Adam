@@ -26,7 +26,8 @@ class _IssuesPageState extends State<IssuesPage> {
     final d = AppData.instance;
     final q = _filter.text.trim().toLowerCase();
     final issues = d.issues.where((i) {
-      if (_status != 'all' && i.status != _status) return false;
+      if (_status == 'owned' && i.ownerId != myUid) return false;
+      if (_status != 'all' && _status != 'owned' && i.status != _status) return false;
       if (q.isEmpty) return true;
       return '${i.title} ${i.description} ${d.nameOf(i.ownerId)}'.toLowerCase().contains(q);
     }).toList();
@@ -51,11 +52,15 @@ class _IssuesPageState extends State<IssuesPage> {
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.symmetric(horizontal: 12),
           child: Row(children: [
-            for (final s in ['all', ...issueStatuses])
+            for (final s in ['all', 'owned', ...issueStatuses])
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4),
                 child: ChoiceChip(
-                  label: Text(s == 'all' ? 'All (${d.issues.length})' : '${issueStatusLabels[s]} (${d.issues.where((i) => i.status == s).length})'),
+                  label: Text(switch (s) {
+                    'all' => 'All (${d.issues.length})',
+                    'owned' => 'Owned by me (${d.issues.where((i) => i.ownerId == myUid).length})',
+                    _ => '${issueStatusLabels[s]} (${d.issues.where((i) => i.status == s).length})',
+                  }),
                   selected: _status == s,
                   onSelected: (_) => setState(() => _status = s),
                 ),
@@ -64,7 +69,9 @@ class _IssuesPageState extends State<IssuesPage> {
         ),
         Expanded(
           child: issues.isEmpty
-              ? const EmptyNote('No issues match.')
+              ? EmptyNote(_status == 'owned' && q.isEmpty
+                  ? "You don't own any issues yet. Tap \"New issue\" to start one."
+                  : 'No issues match.')
               : ListView.builder(
                   padding: const EdgeInsets.only(bottom: 88),
                   itemCount: issues.length,
