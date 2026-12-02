@@ -10,27 +10,36 @@ Future<void> main() async {
   runApp(const ManyHandsApp());
 }
 
+ThemeData appTheme(Brightness b) {
+  final base = ThemeData(
+    useMaterial3: true,
+    brightness: b,
+    colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF2E7D5B), brightness: b),
+  );
+  return base.copyWith(
+    inputDecorationTheme: const InputDecorationTheme(border: OutlineInputBorder()),
+    cardTheme: const CardThemeData(elevation: 0),
+    // Six tabs: slightly smaller labels with no extra letter spacing, so "Members" and
+    // "Calendar" fit on one line even on small phones.
+    navigationBarTheme: NavigationBarThemeData(
+      labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
+            fontSize: 11,
+            letterSpacing: 0,
+            fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
+          )),
+    ),
+  );
+}
+
 class ManyHandsApp extends StatelessWidget {
   const ManyHandsApp({super.key});
-
-  ThemeData _theme(Brightness b) {
-    final base = ThemeData(
-      useMaterial3: true,
-      brightness: b,
-      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF2E7D5B), brightness: b),
-    );
-    return base.copyWith(
-      inputDecorationTheme: const InputDecorationTheme(border: OutlineInputBorder()),
-      cardTheme: const CardThemeData(elevation: 0),
-    );
-  }
 
   @override
   Widget build(BuildContext context) => MaterialApp(
         title: 'Many Hands',
         debugShowCheckedModeBanner: false,
-        theme: _theme(Brightness.light),
-        darkTheme: _theme(Brightness.dark),
+        theme: appTheme(Brightness.light),
+        darkTheme: appTheme(Brightness.dark),
         home: const AuthGate(),
         // On big screens keep every page at a readable width, centered, like a phone/tablet layout.
         builder: (context, child) {
