@@ -32,5 +32,19 @@ class ManyHandsApp extends StatelessWidget {
         theme: _theme(Brightness.light),
         darkTheme: _theme(Brightness.dark),
         home: const AuthGate(),
+        // On big screens keep every page at a readable width, centered, like a phone/tablet layout.
+        builder: (context, child) {
+          final wide = MediaQuery.sizeOf(context).width > 1100;
+          if (!wide) return child!;
+          return ColoredBox(
+            color: Theme.of(context).colorScheme.surfaceContainerLow,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1100),
+                child: Material(elevation: 2, child: child),
+              ),
+            ),
+          );
+        },
       );
 }

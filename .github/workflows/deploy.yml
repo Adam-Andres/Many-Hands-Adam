@@ -1,5 +1,7 @@
 name: Deploy to GitHub Pages
 
+# Publishes the Flutter app (mobile/) as a website, so it can be tried in a browser
+# without installing anything. Same app as the phone, with a side menu on wide screens.
 on:
   push:
     branches: [main]
@@ -17,27 +19,25 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm test
-      - run: npm run build
-        env:
-          # Assets load from /<repo-name>/, whatever the repo is called.
-          VITE_BASE: /${{ github.event.repository.name }}/
-          # The assistant (src/assistant/) runs on Jacob's Cloudflare Worker, which checks logins
-          # against his Firebase project, so it is OFF in this copy. To turn it on with your own
-          # Worker, set repository variable VITE_ENABLE_ASSISTANT = true and change the URL below.
-          VITE_ENABLE_ASSISTANT: ${{ vars.VITE_ENABLE_ASSISTANT || 'false' }}
-          VITE_CHAT_ENDPOINT: https://many-hands-chat.jmielk92.workers.dev
+      - uses: actions/checkout@v4
+      # Install Flutter straight from Flutter's repo (only GitHub-made actions are allowed here).
+      - name: Install Flutter 3.47.5
+        working-directory: .
+        run: |
+          git clone --depth 1 --branch 3.47.5 https://github.com/flutter/flutter.git "$HOME/flutter-sdk"
+          echo "$HOME/flutter-sdk/bin" >> "$GITHUB_PATH"
+      - run: flutter pub get
+      - run: flutter test
+      # Pages serves the site from /<repo-name>/, whatever the repo is called.
+      - run: flutter build web --release --base-href "/${{ github.event.repository.name }}/"
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: dist
+          path: mobile/build/web
 
   deploy:
     needs: build

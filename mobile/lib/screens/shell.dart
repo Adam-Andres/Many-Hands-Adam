@@ -22,17 +22,43 @@ class _HomeShellState extends State<HomeShell> {
       listenable: AppData.instance,
       builder: (context, _) {
         if (!AppData.instance.loaded) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+        const pages = [HomePage(), IssuesPage(), ChatPage(), SearchPage(), MePage()];
+        const tabs = [
+          (Icons.home_outlined, Icons.home, 'Home'),
+          (Icons.assignment_outlined, Icons.assignment, 'Issues'),
+          (Icons.chat_bubble_outline, Icons.chat_bubble, 'Chat'),
+          (Icons.auto_awesome_outlined, Icons.auto_awesome, 'AI Search'),
+          (Icons.person_outline, Icons.person, 'Me'),
+        ];
+        final body = IndexedStack(index: _tab, children: pages);
+        // Wide screens (a browser on a computer, a tablet): side menu instead of bottom tabs.
+        if (MediaQuery.sizeOf(context).width >= 720) {
+          return Scaffold(
+            body: Row(children: [
+              NavigationRail(
+                selectedIndex: _tab,
+                onDestinationSelected: (i) => setState(() => _tab = i),
+                labelType: NavigationRailLabelType.all,
+                leading: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Icon(Icons.volunteer_activism, color: Theme.of(context).colorScheme.primary, size: 32),
+                ),
+                destinations: [
+                  for (final t in tabs) NavigationRailDestination(icon: Icon(t.$1), selectedIcon: Icon(t.$2), label: Text(t.$3)),
+                ],
+              ),
+              const VerticalDivider(width: 1),
+              Expanded(child: body),
+            ]),
+          );
+        }
         return Scaffold(
-          body: IndexedStack(index: _tab, children: const [HomePage(), IssuesPage(), ChatPage(), SearchPage(), MePage()]),
+          body: body,
           bottomNavigationBar: NavigationBar(
             selectedIndex: _tab,
             onDestinationSelected: (i) => setState(() => _tab = i),
-            destinations: const [
-              NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
-              NavigationDestination(icon: Icon(Icons.assignment_outlined), selectedIcon: Icon(Icons.assignment), label: 'Issues'),
-              NavigationDestination(icon: Icon(Icons.chat_bubble_outline), selectedIcon: Icon(Icons.chat_bubble), label: 'Chat'),
-              NavigationDestination(icon: Icon(Icons.auto_awesome_outlined), selectedIcon: Icon(Icons.auto_awesome), label: 'AI Search'),
-              NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Me'),
+            destinations: [
+              for (final t in tabs) NavigationDestination(icon: Icon(t.$1), selectedIcon: Icon(t.$2), label: t.$3),
             ],
           ),
         );
