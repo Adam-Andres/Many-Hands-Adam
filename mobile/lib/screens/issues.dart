@@ -33,7 +33,7 @@ class _IssuesPageState extends State<IssuesPage> {
     }).toList();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Issues')),
+      appBar: AppBar(title: const Text('Issues'), actions: const [MembersButton()]),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const IssueFormPage())),
         icon: const Icon(Icons.add),

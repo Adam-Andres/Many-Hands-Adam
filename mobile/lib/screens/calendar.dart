@@ -6,6 +6,7 @@ import '../models.dart';
 import '../ui.dart';
 import 'issues.dart';
 import 'task.dart';
+import 'members.dart';
 
 /// Day-by-day calendar of due dates (issues and tasks, like the web app's calendar).
 /// A week strip on top picks the day; swipe or use the arrows to move one day at a time,
@@ -74,18 +75,20 @@ class _CalendarPageState extends State<CalendarPage> {
 
     return Scaffold(
       appBar: AppBar(
+        // Date picker on the left, so the Members button sits top right like on every tab.
+        leading: IconButton(
+          tooltip: 'Pick a date',
+          icon: const Icon(Icons.calendar_month),
+          onPressed: () async {
+            final picked = await showDatePicker(
+                context: context, initialDate: _selected, firstDate: DateTime(_today.year - 2), lastDate: DateTime(_today.year + 5));
+            if (picked != null) _goTo(picked);
+          },
+        ),
         title: Text(DateFormat.yMMMM().format(_selected)),
         actions: [
           if (!DateUtils.isSameDay(_selected, _today)) TextButton(onPressed: () => _goTo(_today), child: const Text('Today')),
-          IconButton(
-            tooltip: 'Pick a date',
-            icon: const Icon(Icons.calendar_month),
-            onPressed: () async {
-              final picked = await showDatePicker(
-                  context: context, initialDate: _selected, firstDate: DateTime(_today.year - 2), lastDate: DateTime(_today.year + 5));
-              if (picked != null) _goTo(picked);
-            },
-          ),
+          const MembersButton(),
         ],
       ),
       body: Column(children: [

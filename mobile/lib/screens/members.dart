@@ -11,6 +11,17 @@ import 'task.dart';
 void openMember(BuildContext context, String id) =>
     Navigator.push(context, MaterialPageRoute(builder: (_) => MemberProfilePage(memberId: id)));
 
+/// The community (Members) button, kept at the top right of every tab.
+class MembersButton extends StatelessWidget {
+  const MembersButton({super.key});
+  @override
+  Widget build(BuildContext context) => IconButton(
+        tooltip: 'Members',
+        icon: const Icon(Icons.people),
+        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MembersPage())),
+      );
+}
+
 class MembersPage extends StatefulWidget {
   const MembersPage({super.key});
   @override

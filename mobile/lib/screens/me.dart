@@ -20,7 +20,7 @@ class MePage extends StatelessWidget {
     final myTasks = d.liveTasks.where((t) => t.assigneeId == myUid).toList()..sort(bySoonestDue);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Me')),
+      appBar: AppBar(title: const Text('Me'), actions: const [MembersButton()]),
       body: ListView(padding: const EdgeInsets.only(bottom: 32), children: [
         const SizedBox(height: 16),
         Center(child: Avatar(id: me.id, name: me.name, size: 96)),
