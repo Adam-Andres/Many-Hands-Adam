@@ -7,19 +7,24 @@ import '../ui.dart';
 import 'chat.dart';
 import 'issues.dart';
 import 'task.dart';
+import 'me.dart';
 
-void openMember(BuildContext context, String id) =>
-    Navigator.push(context, MaterialPageRoute(builder: (_) => MemberProfilePage(memberId: id)));
+/// Opens someone's profile; your own name opens the Me page (with your account buttons).
+void openMember(BuildContext context, String id) => Navigator.push(
+    context, MaterialPageRoute(builder: (_) => id == myUid ? const MePage() : MemberProfilePage(memberId: id)));
 
-/// The community (Members) button, kept at the top right of every tab.
-class MembersButton extends StatelessWidget {
-  const MembersButton({super.key});
+/// Your avatar at the top right of every tab: opens the Me page from anywhere.
+class MeButton extends StatelessWidget {
+  const MeButton({super.key});
   @override
-  Widget build(BuildContext context) => IconButton(
-        tooltip: 'Members',
-        icon: const Icon(Icons.people),
-        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MembersPage())),
-      );
+  Widget build(BuildContext context) {
+    final me = AppData.instance.member(myUid);
+    return IconButton(
+      tooltip: 'Me',
+      icon: Avatar(id: myUid, name: me?.name ?? '?', size: 30),
+      onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MePage())),
+    );
+  }
 }
 
 class MembersPage extends StatefulWidget {
@@ -40,7 +45,7 @@ class _MembersPageState extends State<MembersPage> {
     final q = _filter.text.trim().toLowerCase();
     final list = d.members.where((m) => q.isEmpty || '${m.name} ${m.email} ${m.phone}'.toLowerCase().contains(q)).toList();
     return Scaffold(
-      appBar: AppBar(title: Text('Members (${d.members.length})')),
+      appBar: AppBar(title: Text('Members (${d.members.length})'), actions: const [MeButton()]),
       body: Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),

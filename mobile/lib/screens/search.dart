@@ -50,7 +50,7 @@ class _SearchPageState extends State<SearchPage> {
     final cs = Theme.of(context).colorScheme;
     final r = _result;
     return Scaffold(
-      appBar: AppBar(title: const Text('AI Search'), actions: const [MembersButton()]),
+      appBar: AppBar(title: const Text('AI Search'), actions: const [MeButton()]),
       body: ListView(padding: const EdgeInsets.only(bottom: 24), children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),

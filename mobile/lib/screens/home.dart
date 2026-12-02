@@ -193,7 +193,7 @@ class _HomePageState extends State<HomePage> {
     return Scaffold(
       appBar: AppBar(
         title: const Text(communityName),
-        actions: const [MembersButton()],
+        actions: const [MeButton()],
       ),
       // A Column (not a lazy ListView) so every section exists and can be scrolled to.
       body: Stack(

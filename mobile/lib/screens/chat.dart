@@ -17,7 +17,7 @@ class ChatPage extends StatelessWidget {
         child: Scaffold(
           appBar: AppBar(
             title: const Text('Chat'),
-            actions: const [MembersButton()],
+            actions: const [MeButton()],
             bottom: const TabBar(tabs: [Tab(text: 'Rooms'), Tab(text: 'Messages')]),
           ),
           body: const TabBarView(children: [_RoomsTab(), _MessagesTab()]),

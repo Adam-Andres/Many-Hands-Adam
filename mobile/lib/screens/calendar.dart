@@ -88,7 +88,7 @@ class _CalendarPageState extends State<CalendarPage> {
         title: Text(DateFormat.yMMMM().format(_selected)),
         actions: [
           if (!DateUtils.isSameDay(_selected, _today)) TextButton(onPressed: () => _goTo(_today), child: const Text('Today')),
-          const MembersButton(),
+          const MeButton(),
         ],
       ),
       body: Column(children: [

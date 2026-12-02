@@ -12,7 +12,11 @@ class MePage extends StatelessWidget {
   const MePage({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      // Opened on top of the tabs, so it listens for data changes itself.
+      ListenableBuilder(listenable: AppData.instance, builder: (context, _) => _build(context));
+
+  Widget _build(BuildContext context) {
     final d = AppData.instance;
     final me = d.member(myUid);
     if (me == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
@@ -20,7 +24,7 @@ class MePage extends StatelessWidget {
     final myTasks = d.liveTasks.where((t) => t.assigneeId == myUid).toList()..sort(bySoonestDue);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Me'), actions: const [MembersButton()]),
+      appBar: AppBar(title: const Text('Me')),
       body: ListView(padding: const EdgeInsets.only(bottom: 32), children: [
         const SizedBox(height: 16),
         Center(child: Avatar(id: me.id, name: me.name, size: 96)),
@@ -39,7 +43,7 @@ class MePage extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           child: Wrap(alignment: WrapAlignment.center, spacing: 12, runSpacing: 8, children: [
-            OutlinedButton.icon(onPressed: () => auth.signOut(), icon: const Icon(Icons.logout), label: const Text('Log out')),
+            OutlinedButton.icon(onPressed: () => leaveApp(context, auth.signOut), icon: const Icon(Icons.logout), label: const Text('Log out')),
             const _DeleteAccountButton(),
           ]),
         ),
@@ -87,7 +91,8 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
     });
     try {
       await deleteMyAccount(_password.text);
-      if (mounted) Navigator.pop(context);
+      // The login is gone: close this dialog and the Me screen so the log-in page shows.
+      if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
     } catch (e) {
       final msg = friendlyError(e);
       if (mounted) setState(() => _error = msg == wrongLogin ? "That password isn't right. Try again." : msg);
@@ -171,4 +176,11 @@ class _EditProfilePageState extends State<EditProfilePage> {
           FilledButton(onPressed: _busy ? null : _save, child: Text(_busy ? 'Saving…' : 'Save')),
         ]),
       );
+}
+
+/// Close any screens opened on top of the tabs (like Me), then run [action] (e.g. log out),
+/// so the log-in page isn't hidden underneath them.
+Future<void> leaveApp(BuildContext context, Future<void> Function() action) async {
+  Navigator.of(context).popUntil((r) => r.isFirst);
+  await action();
 }
