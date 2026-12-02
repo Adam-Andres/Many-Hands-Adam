@@ -6,9 +6,28 @@ import '../ui.dart';
 import 'members.dart';
 import 'task.dart';
 
-/// Home: your unfinished tasks, then open tasks that still need someone (soonest due first).
-class HomePage extends StatelessWidget {
+/// Home: three summary boxes that jump to their section, then your unfinished tasks,
+/// tasks that still need someone, and everything overdue (soonest due first).
+class HomePage extends StatefulWidget {
   const HomePage({super.key});
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+enum _Section { mine, needSomeone, overdue }
+
+class _HomePageState extends State<HomePage> {
+  final _keys = {for (final s in _Section.values) s: GlobalKey()};
+  _Section? _flash; // the section heading briefly highlighted after a jump
+
+  Future<void> _jumpTo(_Section s) async {
+    final ctx = _keys[s]!.currentContext;
+    if (ctx == null) return;
+    setState(() => _flash = s);
+    await Scrollable.ensureVisible(ctx, duration: const Duration(milliseconds: 450), curve: Curves.easeInOut);
+    await Future.delayed(const Duration(milliseconds: 900));
+    if (mounted && _flash == s) setState(() => _flash = null);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -16,21 +35,39 @@ class HomePage extends StatelessWidget {
     final tasks = d.liveTasks;
     final mine = tasks.where((t) => t.assigneeId == myUid && !t.finished).toList();
     final open = tasks.where((t) => t.unclaimed && t.status == 'todo').toList();
-    final overdue = tasks.where((t) => !t.finished && isOverdue(t.dueDate)).length;
+    final overdue = tasks.where((t) => !t.finished && isOverdue(t.dueDate)).toList();
     final me = d.member(myUid);
     final cs = Theme.of(context).colorScheme;
 
-    Widget stat(String n, String label) => Expanded(
+    Widget stat(_Section s, int n, String label, {bool alert = false}) => Expanded(
           child: Card(
-            color: cs.surfaceContainerHigh,
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(children: [
-                Text(n, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
-                Text(label, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12)),
-              ]),
+            color: alert && n > 0 ? cs.errorContainer : cs.surfaceContainerHigh,
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => _jumpTo(s),
+              child: Semantics(
+                button: true,
+                label: '$n $label. Go to section.',
+                excludeSemantics: true,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(children: [
+                    Text('$n',
+                        style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                            fontWeight: FontWeight.w800, color: alert && n > 0 ? cs.onErrorContainer : null)),
+                    Text(label, textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: alert && n > 0 ? cs.onErrorContainer : null)),
+                  ]),
+                ),
+              ),
             ),
           ),
+        );
+
+    Widget heading(_Section s, String text, int count) => AnimatedContainer(
+          key: _keys[s],
+          duration: const Duration(milliseconds: 300),
+          color: _flash == s ? cs.primaryContainer : Colors.transparent,
+          child: SectionTitle(text, trailing: Text('$count')),
         );
 
     return Scaffold(
@@ -41,37 +78,45 @@ class HomePage extends StatelessWidget {
           onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MembersPage())),
         ),
       ]),
-      body: ListView(padding: const EdgeInsets.only(bottom: 24), children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-          child: Text('Hi, ${firstName(me?.name ?? 'there')}.', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800)),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Row(children: [
-            stat('${mine.length}', 'Your tasks'),
-            stat('${open.length}', 'Need someone'),
-            stat('$overdue', 'Overdue'),
-          ]),
-        ),
-        const SectionTitle('Your tasks'),
-        if (mine.isEmpty) const EmptyNote('Nothing on your plate. Take one of the open tasks below.'),
-        for (final t in mine) TaskTile(task: t, showAssignee: false, onTap: () => openTask(context, t.id)),
-        SectionTitle('Open tasks', trailing: Text('${open.length}')),
-        if (open.isEmpty) const EmptyNote('Every task has someone. Nice work, everyone.'),
-        for (final t in open)
-          TaskTile(
-            task: t,
-            showAssignee: false,
-            onTap: () => openTask(context, t.id),
-            trailing: FilledButton.tonal(
-              onPressed: () async {
-                if (await runAction(context, () => takeTask(t.id)) && context.mounted) showSnack(context, 'It\'s yours: ${t.title}');
-              },
-              child: const Text('Take'),
-            ),
+      // A Column (not a lazy ListView) so every section exists and can be scrolled to.
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.only(bottom: 24),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: Text('Hi, ${firstName(me?.name ?? 'there')}.',
+                style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800)),
           ),
-      ]),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Row(children: [
+              stat(_Section.mine, mine.length, 'Your tasks'),
+              stat(_Section.needSomeone, open.length, 'Need someone'),
+              stat(_Section.overdue, overdue.length, 'Overdue', alert: true),
+            ]),
+          ),
+          heading(_Section.mine, 'Your tasks', mine.length),
+          if (mine.isEmpty) const EmptyNote('Nothing on your plate. Take one of the tasks that need someone below.'),
+          for (final t in mine) TaskTile(task: t, showAssignee: false, onTap: () => openTask(context, t.id)),
+          heading(_Section.needSomeone, 'Need someone', open.length),
+          if (open.isEmpty) const EmptyNote('Every task has someone. Nice work, everyone.'),
+          for (final t in open)
+            TaskTile(
+              task: t,
+              showAssignee: false,
+              onTap: () => openTask(context, t.id),
+              trailing: FilledButton.tonal(
+                onPressed: () async {
+                  if (await runAction(context, () => takeTask(t.id)) && context.mounted) showSnack(context, 'It\'s yours: ${t.title}');
+                },
+                child: const Text('Take'),
+              ),
+            ),
+          heading(_Section.overdue, 'Overdue', overdue.length),
+          if (overdue.isEmpty) const EmptyNote('Nothing is overdue.'),
+          for (final t in overdue) TaskTile(task: t, onTap: () => openTask(context, t.id)),
+        ]),
+      ),
     );
   }
 }

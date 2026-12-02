@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data.dart';
+import 'calendar.dart';
 import 'chat.dart';
 import 'home.dart';
 import 'issues.dart';
@@ -22,12 +23,16 @@ class _HomeShellState extends State<HomeShell> {
       listenable: AppData.instance,
       builder: (context, _) {
         if (!AppData.instance.loaded) return const Scaffold(body: Center(child: CircularProgressIndicator()));
-        const pages = [HomePage(), IssuesPage(), ChatPage(), SearchPage(), MePage()];
+        // New (non-const) page widgets on every data change, so each tab redraws with fresh data.
+        // A const list would make Flutter skip them and show stale lists.
+        // ignore: prefer_const_constructors
+        final pages = <Widget>[HomePage(), IssuesPage(), CalendarPage(), ChatPage(), SearchPage(), MePage()];
         const tabs = [
           (Icons.home_outlined, Icons.home, 'Home'),
           (Icons.assignment_outlined, Icons.assignment, 'Issues'),
+          (Icons.calendar_today_outlined, Icons.calendar_today, 'Calendar'),
           (Icons.chat_bubble_outline, Icons.chat_bubble, 'Chat'),
-          (Icons.auto_awesome_outlined, Icons.auto_awesome, 'AI Search'),
+          (Icons.auto_awesome_outlined, Icons.auto_awesome, 'Search'),
           (Icons.person_outline, Icons.person, 'Me'),
         ];
         final body = IndexedStack(index: _tab, children: pages);
