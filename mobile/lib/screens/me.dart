@@ -35,15 +35,20 @@ class MePage extends StatelessWidget {
           ),
         ),
         ContactRows(member: me),
+        // Account actions right under your details, so you don't have to scroll past your tasks.
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          child: Wrap(alignment: WrapAlignment.center, spacing: 12, runSpacing: 8, children: [
+            OutlinedButton.icon(onPressed: () => auth.signOut(), icon: const Icon(Icons.logout), label: const Text('Log out')),
+            const _DeleteAccountButton(),
+          ]),
+        ),
         const SectionTitle('My tasks'),
         if (myTasks.isEmpty) const EmptyNote('Nothing on your plate.'),
         for (final t in myTasks) TaskTile(task: t, showAssignee: false, onTap: () => openTask(context, t.id)),
         const SectionTitle('My issues'),
         if (myIssues.isEmpty) const EmptyNote("You haven't started an issue yet."),
         for (final i in myIssues) IssueCard(issue: i),
-        const SizedBox(height: 24),
-        Center(child: TextButton(onPressed: () => auth.signOut(), child: const Text('Log out'))),
-        const Center(child: _DeleteAccountButton()),
       ]),
     );
   }
