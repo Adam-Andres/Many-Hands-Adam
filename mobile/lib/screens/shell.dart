@@ -32,7 +32,7 @@ class _HomeShellState extends State<HomeShell> {
           (Icons.assignment_outlined, Icons.assignment, 'Issues'),
           (Icons.calendar_today_outlined, Icons.calendar_today, 'Calendar'),
           (Icons.chat_bubble_outline, Icons.chat_bubble, 'Chat'),
-          (Icons.auto_awesome_outlined, Icons.auto_awesome, 'Search'),
+          (Icons.auto_awesome_outlined, Icons.auto_awesome, 'AI Search'),
           (Icons.person_outline, Icons.person, 'Me'),
         ];
         final body = IndexedStack(index: _tab, children: pages);
